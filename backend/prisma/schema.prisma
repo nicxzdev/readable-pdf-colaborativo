@@ -1,0 +1,89 @@
+// Prisma schema — leitura colaborativa de PDFs
+// Documentação: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum ToolType {
+  PEN
+  HIGHLIGHTER
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         Role     @default(USER)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  documents        Document[]        @relation("UploadedDocuments")
+  annotations      Annotation[]
+  documentSessions DocumentSession[]
+
+  @@map("users")
+}
+
+model Document {
+  id         String   @id @default(uuid())
+  title      String
+  fileUrl    String   @map("file_url")
+  uploadedBy String   @map("uploaded_by")
+  totalPages Int      @default(0) @map("total_pages")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  uploader    User              @relation("UploadedDocuments", fields: [uploadedBy], references: [id])
+  annotations Annotation[]
+  sessions    DocumentSession[]
+
+  @@map("documents")
+}
+
+model Annotation {
+  id          String    @id @default(uuid())
+  documentId  String    @map("document_id")
+  userId      String    @map("user_id")
+  pageNumber  Int       @map("page_number")
+  toolType    ToolType  @map("tool_type")
+  color       String
+  strokeWidth Float     @map("stroke_width")
+  opacity     Float     @default(1)
+  // Lista de pontos { x, y } em coordenadas relativas à página do PDF (escala 1)
+  pointsJson  Json      @map("points_json")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([documentId, deletedAt])
+  @@index([documentId, userId])
+  @@map("annotations")
+}
+
+model DocumentSession {
+  id             String    @id @default(uuid())
+  documentId     String    @map("document_id")
+  userId         String    @map("user_id")
+  connectedAt    DateTime  @default(now()) @map("connected_at")
+  disconnectedAt DateTime? @map("disconnected_at")
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+  @@map("document_sessions")
+}

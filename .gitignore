@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+.env
+*.log
+
+# Uploads locais de PDFs (MVP)
+backend/uploads/
+
+# Prisma
+backend/prisma/*.db
+
+# Vite
+frontend/dist/
